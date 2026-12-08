@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D College Building - Complete 3 Floors</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        
+boedy {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: linear-gradient(-45deg, #ece9e6, #ffffff, #d3cbb8, #b6b6b4);
+  background-size: 400% 400%;
+  animation: gradientBG 15s ease infinite;
+  overflow: hidden;
+}
+@keyframes gradientBG {
+  0% {background-position: 0% 50%;}
+  50% {background-position: 100% 50%;}
+  100% {background-position: 0% 50%;}
+}
+#container, canvas, #myCanvas {
+    width: 95vw;
+    height: 90vh;
+    max-width: 1600px;
+    max-height: 900px;
+    margin: 0 auto;
+    display: block;
+}
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 320px;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        #roomDetails {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 280px;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: none;
+        }
+        .control-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            margin: 3px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+        }
+        .control-btn:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+        .control-btn.active {
+            background: #2196F3;
+            box-shadow: 0 4px 8px rgba(33, 150, 243, 0.3);
+        }
+        .floor-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        #timeTableModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.7);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+        #timeTableModal[style*="display: flex"] {
+            display: flex !important;
+        }
+    #savedTTTable {
+    margin-top: 18px;
+    /* Remove sticky positioning */
+    position: static;
+    background: #fff;
+    z-index: 10;
+    box-shadow: 0 -2px 8px rgba(0,0,0,0.07);
+    padding-bottom: 8px;
+}
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="info">
+            <h3>🏫 3D College Navigator - 3 Floors</h3>
+            <p id="floorInfo"><strong>All Floors View</strong></p>
+            <p>🔍 Complete Building | Open Atrium on 1st Floor</p>
+            <p>🖱 Click rooms for details | Mouse to rotate & zoom</p>
+        </div>
+        <div id="controls">
+          <div style="margin-bottom: 10px;">
+    <input type="text" id="roomSearch" placeholder="Search rooms..." style="padding: 5px; border-radius: 3px; width: 150px;">
+    <button class="control-btn" onclick="searchRoom()" style="background: #FF9800;">Find Room</button>
+</div>
+            <div class="floor-controls">
+                <button id="groundBtn" class="control-btn" onclick="viewGroundFloor()">Ground Floor</button>
+                <button id="firstBtn" class="control-btn" onclick="viewFirstFloor()">1st Floor</button>
+                <button id="secondBtn" class="control-btn" onclick="viewSecondFloor()">2nd Floor</button>
+                <button id="allBtn" class="control-btn active" onclick="viewAllFloors()">All Floors</button>
+            </div>
+            <div>
+                <button class="control-btn" onclick="toggleAutoRotate()" style="background: #795548;">Auto Rotate</button>
+                <button class="control-btn" onclick="resetCamera()" style="background: #9C27B0;">Reset View</button>
+                <button class="control-btn" onclick="openTimeTableGenerator()" style="background: #2196F3;">Time Table Generator</button>
+            </div>
+        </div>
+        <div id="roomDetails">
+            <h4 id="roomTitle">Room Details</h4>
+            <p id="roomDescription">Click on a room to see details</p>
+            <div id="roomSchedule"></div>
+        </div>
+    </div>
+
+    <!-- 3D Model and Timetable JS -->
+    <script>
+      let scene, camera, renderer, raycaster, mouse;
+        let allRooms = [];
+        let groundFloorObjects = [];
+        let firstFloorObjects = [];
+        let secondFloorObjects = [];
+        let allLabels = [];
+        let groundFloorLabels = [];
+        let firstFloorLabels = [];
+        let secondFloorLabels = [];
+        let wireframeMode = false;
+        let autoRotate = true;
+        let currentView = 'all';
+
+        // Separate room arrays for proper click detection
+        let allGroundRooms = [];
+        let allFirstRooms = [];
+        let allSecondRooms = [];
+
+        const roomData = {
+            // Ground Floor Rooms
+            'CLASS ROOM AG0020': { type: 'Classroom', capacity: 60, description: 'Standard classroom equipped with smart board, projector, and comfortable seating for 60 students.' },
+            'CLASS ROOM AG0021': { type: 'Classroom', capacity: 60, description: 'Modern classroom with interactive whiteboard, audio-visual equipment, and ergonomic furniture.' },
+            'Classroom AG0004': { type: 'Classroom', capacity: 60, description: 'Well-lit classroom with natural lighting, modern teaching aids, and flexible seating arrangement.' },
+            'Classroom AG0005': { type: 'Classroom', capacity: 60, description: 'Technology-enabled classroom featuring digital presentation tools and excellent acoustics.' },
+            'Classroom AG0018': { type: 'Classroom', capacity: 60, description: 'Spacious classroom with multimedia capabilities and ergonomic furniture.' },
+            'Classroom AG0019': { type: 'Classroom', capacity: 60, description: 'Contemporary classroom equipped with latest educational technology.' },
+            'PRINCIPAL ROOM AG0001': { type: 'Office', capacity: 8, description: 'Principal\'s executive office with conference area and meeting facilities.' },
+            'OFFICE ROOM': { type: 'Office', capacity: 12, description: 'General administrative office with workstations and meeting area.' },
+            'Garden': { type: 'Garden', capacity: 0, description: 'Beautiful landscaped garden area visible from 1st floor open atrium above.' },
+
+            // 1st Floor Rooms
+            'AF0102 - Tutorial Room': { type: 'Tutorial Room', capacity: 40, description: 'Interactive tutorial room with smart board and collaborative learning tools.' },
+            'AF0103 - Class Room': { type: 'Classroom', capacity: 60, description: 'Standard 1st floor classroom with modern teaching aids and excellent ventilation.' },
+            'AF0105 - Seminar Hall': { type: 'Seminar Hall', capacity: 120, description: 'Large seminar hall with tiered seating and advanced audio-visual system.' },
+            'AF0108 - Computer Lab 1': { type: 'Computer Lab', capacity: 60, description: 'Advanced computer laboratory divided into Lab 108A and Lab 108B with 30 PCs each.' },
+            'Lab 108A': { type: 'Computer Lab', capacity: 30, description: 'First section of Computer Lab 1 with 30 latest PCs and programming software.' },
+            'Lab 108B': { type: 'Computer Lab', capacity: 30, description: 'Second section of Computer Lab 1 with 30 latest PCs and development tools.' },
+            'AF0109 - Computer Lab 2': { type: 'Computer Lab', capacity: 120, description: 'Massive computer laboratory divided into 4 sections with total 120 PCs.' },
+            'Lab 109A': { type: 'Computer Lab', capacity: 30, description: 'First section of Computer Lab 2 specialized for programming.' },
+            'Lab 109B': { type: 'Computer Lab', capacity: 30, description: 'Second section of Computer Lab 2 with latest software.' },
+            'Lab 109C': { type: 'Computer Lab', capacity: 30, description: 'Third section of Computer Lab 2 for web development.' },
+            'Lab 109D': { type: 'Computer Lab', capacity: 30, description: 'Fourth section of Computer Lab 2 for data science projects.' },
+            'AF0115 - CSE Dept Faculty': { type: 'Faculty Office', capacity: 15, description: 'Computer Science & Engineering department faculty office.' },
+            'Open Area - View Garden Below': { type: 'Open Atrium', capacity: 0, description: 'Central open atrium with safety railings allowing direct view down to the garden below.' },
+
+            // 2nd Floor Rooms
+            'AS0219 - Girls Washroom': { type: 'Washroom', capacity: 20, description: 'Well-maintained girls washroom with modern facilities and proper ventilation.' },
+            'AS0220 - Classroom': { type: 'Classroom', capacity: 60, description: '2nd floor classroom with smart teaching aids and excellent natural lighting.' },
+            'AS0221 - Classroom': { type: 'Classroom', capacity: 60, description: 'Modern classroom equipped with digital presentation tools and ergonomic furniture.' },
+            'AT0315-A Tutorial Room': { type: 'Tutorial Room', capacity: 40, description: 'Interactive tutorial room designed for small group sessions.' },
+            'Faculty Department': { type: 'Faculty Office', capacity: 20, description: 'Main faculty department office with meeting rooms and workstations.' },
+            'AS0201 - Classroom': { type: 'Classroom', capacity: 60, description: 'Spacious classroom with multimedia capabilities and modern infrastructure.' },
+            'AS0202 - Language Lab': { type: 'Language Lab', capacity: 50, description: 'Advanced language laboratory with audio-visual equipment for language learning.' },
+            'AS0203 - Classroom': { type: 'Classroom', capacity: 60, description: 'Well-equipped classroom with interactive whiteboard and comfortable seating.' },
+            'AS0218 - Classroom': { type: 'Classroom', capacity: 60, description: 'Modern classroom with excellent ventilation and natural lighting.' },
+            'AS0217 - Classroom': { type: 'Classroom', capacity: 60, description: 'Technology-enabled classroom with digital teaching aids.' },
+            'AS0216 - Classroom': { type: 'Classroom', capacity: 60, description: 'Contemporary classroom designed for interactive learning sessions.' },
+            'AT0316 - Dept of Mechanical': { type: 'Department Office', capacity: 25, description: 'Mechanical Engineering department with faculty offices and meeting rooms.' },
+            'AS0205 - Classroom': { type: 'Classroom', capacity: 60, description: 'Standard classroom with modern teaching facilities.' },
+            'AS0206 - Classroom': { type: 'Classroom', capacity: 60, description: 'Well-lit classroom with flexible seating arrangement.' },
+            'AS0207 - Boys Washroom': { type: 'Washroom', capacity: 20, description: 'Well-maintained boys washroom with modern facilities.' },
+            'Laboratory AS0215': { type: 'Laboratory', capacity: 40, description: 'Advanced laboratory for practical experiments and research work.' },
+            'Language Lab AS0214': { type: 'Language Lab', capacity: 50, description: 'Specialized language laboratory with individual audio stations.' },
+            'AS0213 - Classroom': { type: 'Classroom', capacity: 60, description: 'Modern classroom with multimedia presentation capabilities.' },
+            'AT0314-B Tutorial Room': { type: 'Tutorial Room', capacity: 40, description: 'Tutorial room for small group discussions and presentations.' },
+            'AS0211 - Dept of ECE': { type: 'Department Office', capacity: 25, description: 'Electronics & Communication Engineering department office.' },
+            'AT0314-A Tutorial Room': { type: 'Tutorial Room', capacity: 40, description: 'Interactive tutorial room with collaborative learning tools.' },
+            'AS0209 - Classroom': { type: 'Classroom', capacity: 60, description: 'Well-equipped classroom with modern teaching infrastructure.' },
+            'AS0208 - Classroom': { type: 'Classroom', capacity: 60, description: 'Spacious classroom with excellent acoustics and lighting.' }
+        };
+
+        init();
+        animate();
+
+        function init() {
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 100, 300);
+
+            // Camera setup
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 60, 80);
+            camera.lookAt(0, 8, 0);
+
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setClearColor(0x87CEEB, 1);
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            // Raycaster for interaction
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Lighting setup
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(30, 50, 30);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 150;
+            directionalLight.shadow.camera.left = -80;
+            directionalLight.shadow.camera.right = 80;
+            directionalLight.shadow.camera.top = 80;
+            directionalLight.shadow.camera.bottom = -80;
+            scene.add(directionalLight);
+
+            const pointLight1 = new THREE.PointLight(0xffffff, 0.5, 120);
+            pointLight1.position.set(-30, 30, -30);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0xffffff, 0.5, 120);
+            pointLight2.position.set(30, 30, 30);
+            scene.add(pointLight2);
+
+            // Build all floors
+            buildGroundFloor();
+            buildFirstFloor();
+            buildSecondFloor();
+
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            renderer.domElement.addEventListener('click', onMouseClick);
+        }
+
+        function buildGroundFloor() {
+            // Ground floor base
+            const floorGeometry = new THREE.PlaneGeometry(80, 70);
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: 0xf8f8f8,
+                transparent: true,
+                opacity: 0.9
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            groundFloorObjects.push(floor);
+
+            // Outer walls
+            const wallHeight = 5;
+            const leftWall = createWall(-40, wallHeight/2, 0, 1, wallHeight, 70, 0x555555);
+            const rightWall = createWall(40, wallHeight/2, 0, 1, wallHeight, 70, 0x555555);
+            const backWall = createWall(0, wallHeight/2, -35, 80, wallHeight, 1, 0x555555);
+            const frontWall = createWall(0, wallHeight/2, 35, 80, wallHeight, 1, 0x555555);
+            groundFloorObjects.push(leftWall, rightWall, backWall, frontWall);
+
+            // Entrance steps and rooms
+            createSteps(0, 0, 34, 12, 6, 'Entrance Steps');
+            createGroundRoom(0, 0, 30, 8, 4, 'Glass Door Entrance', 0x00BCD4);
+
+            // Right side entrance rooms
+            createGroundRoom(20, 0, 30, 8, 8, 'OFFICE ROOM', 0xF44336);
+            createGroundRoom(28, 0, 30, 8, 8, 'CLASS ROOM AG0021', 0xF44336);
+            createGroundRoom(36, 0, 30, 8, 8, 'CLASS ROOM AG0020', 0xE91E63);
+
+            // Left side entrance rooms
+            createGroundRoom(-20, 0, 30, 8, 8, 'PRINCIPAL ROOM AG0001', 0x4CAF50);
+            createGroundRoom(-28, 0, 30, 8, 8, 'CONTROL ROOM AG0002', 0xFF9800);
+            createGroundRoom(-36, 0, 30, 8, 8, 'EXAM CONTROL ROOM AG0003', 0x795548);
+
+            // Left vertical rooms
+            createGroundRoom(-36, 0, 12, 8, 8, 'Classroom AG0004', 0x4CAF50);
+            createGroundRoom(-36, 0, 4, 8, 8, 'Classroom AG0005', 0x4CAF50);
+            createGroundRoom(-36, 0, -4, 8, 8, 'CENTRAL STORE AG0006', 0x2196F3);
+            createGroundRoom(-36, 0, -12, 8, 8, 'BOYS TOILET AG0007', 0x4CAF50);
+
+            // Back wall rooms
+            createGroundRoom(-28, 0, -30, 8, 8, 'STAFF ROOM AG0008', 0x4CAF50);
+            createGroundRoom(-20, 0, -30, 8, 8, 'BOYS COMMON ROOM AG0009', 0x4CAF50);
+            createGroundRoom(-12, 0, -30, 8, 8, 'FACULTY ROOM AG0010', 0x4CAF50);
+            createGroundRoom(-4, 0, -30, 8, 8, 'MISSION MONITORING CELL AG0011', 0x4CAF50);
+            createGroundRoom(4, 0, -30, 8, 8, 'BOARD ROOM AT0309', 0x4CAF50);
+            createGroundRoom(12, 0, -30, 8, 8, 'MAINTENANCE AG0013', 0xFF9800);
+            createGroundRoom(20, 0, -30, 8, 8, 'PANTRY FOR STAFF AG0014', 0xFF9800);
+            createGroundRoom(28, 0, -30, 8, 8, 'OFFICE ALL INCLUSIVE AG0015', 0xFF9800);
+
+            // Right vertical rooms
+            createGroundRoom(36, 0, 12, 8, 8, 'Classroom AG0019', 0x9C27B0);
+            createGroundRoom(36, 0, 4, 8, 8, 'Classroom AG0018', 0x455A64);
+            createGroundRoom(36, 0, -4, 8, 8, 'GIRLS COMMON ROOM AG0017', 0x00BCD4);
+            createGroundRoom(36, 0, -12, 8, 8, 'FIRST AID ROOM AG0016', 0x4CAF50);
+
+            // Central Garden
+            const gardenGeometry = new THREE.PlaneGeometry(35, 40);
+            const gardenMaterial = new THREE.MeshLambertMaterial({
+                color: 0x228B22,
+                transparent: true,
+                opacity: 0.8
+            });
+            const garden = new THREE.Mesh(gardenGeometry, gardenMaterial);
+            garden.rotation.x = -Math.PI / 2;
+            garden.position.set(0, 0.02, 0);
+            garden.userData = { name: 'Garden', type: 'garden' };
+            scene.add(garden);
+            allRooms.push(garden);
+            allGroundRooms.push(garden);
+            groundFloorObjects.push(garden);
+
+            addGroundFloorLabels();
+        }
+
+        function buildFirstFloor() {
+            const floorHeight = 8;
+            
+            // First floor with hole for open atrium
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: 0xe8e8e8,
+                transparent: true,
+                opacity: 0.9
+            });
+
+            // Floor sections around open area
+            const frontFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 15), floorMaterial);
+            frontFloor.rotation.x = -Math.PI / 2;
+            frontFloor.position.set(0, floorHeight, 27.5);
+            frontFloor.receiveShadow = true;
+            scene.add(frontFloor);
+            firstFloorObjects.push(frontFloor);
+
+            const backFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 15), floorMaterial);
+            backFloor.rotation.x = -Math.PI / 2;
+            backFloor.position.set(0, floorHeight, -27.5);
+            backFloor.receiveShadow = true;
+            scene.add(backFloor);
+            firstFloorObjects.push(backFloor);
+
+            const leftFloor = new THREE.Mesh(new THREE.PlaneGeometry(22.5, 40), floorMaterial);
+            leftFloor.rotation.x = -Math.PI / 2;
+            leftFloor.position.set(-28.75, floorHeight, 0);
+            leftFloor.receiveShadow = true;
+            scene.add(leftFloor);
+            firstFloorObjects.push(leftFloor);
+
+            const rightFloor = new THREE.Mesh(new THREE.PlaneGeometry(22.5, 40), floorMaterial);
+            rightFloor.rotation.x = -Math.PI / 2;
+            rightFloor.position.set(28.75, floorHeight, 0);
+            rightFloor.receiveShadow = true;
+            scene.add(rightFloor);
+            firstFloorObjects.push(rightFloor);
+
+            // Outer walls
+            const wallHeight = 5;
+            const leftWall1 = createWall(-40, floorHeight + wallHeight/2, 0, 1, wallHeight, 70, 0x666666);
+            const rightWall1 = createWall(40, floorHeight + wallHeight/2, 0, 1, wallHeight, 70, 0x666666);
+            const backWall1 = createWall(0, floorHeight + wallHeight/2, -35, 80, wallHeight, 1, 0x666666);
+            const frontWall1 = createWall(0, floorHeight + wallHeight/2, 35, 80, wallHeight, 1, 0x666666);
+            firstFloorObjects.push(leftWall1, rightWall1, backWall1, frontWall1);
+
+            // First floor rooms
+            createFirstRoom(-12, floorHeight, 30, 8, 8, 'AF0102 - Tutorial Room', 0x4CAF50);
+            createFirstRoom(-20, floorHeight, 30, 8, 8, 'AF0103 - Class Room', 0x4CAF50);
+            createFirstRoom(-28, floorHeight, 30, 8, 8, 'AF0104 - Class Room', 0x4CAF50);
+
+            createFirstRoom(-36, floorHeight, 8, 8, 16, 'AF0105 - Seminar Hall', 0x9C27B0);
+            createFirstRoom(-36, floorHeight, -8, 8, 8, 'AF0107 - Gents Toilet', 0x795548);
+
+            createFirstRoom(-20, floorHeight, -30, 16, 10, 'AF0108 - Computer Lab 1', 0x2196F3);
+            createGlassDivider(-20, floorHeight, -30, 0.2, 4, 10, 0x87CEEB);
+
+            createFirstRoom(8, floorHeight, -30, 32, 10, 'AF0109 - Computer Lab 2', 0x1976D2);
+            createGlassDivider(8, floorHeight, -30, 0.2, 4, 10, 0x87CEEB);
+            createGlassDivider(8, floorHeight, -30, 32, 4, 0.2, 0x87CEEB);
+
+            createFirstRoom(36, floorHeight, -8, 8, 8, 'AF0110 - Class Room', 0x4CAF50);
+            createFirstRoom(36, floorHeight, 0, 8, 8, 'AF0111 - Class Room', 0x4CAF50);
+            createFirstRoom(36, floorHeight, 8, 8, 8, 'AF0112 - Class Room', 0x4CAF50);
+
+            createFirstRoom(36, floorHeight, 30, 8, 8, 'AF0113 - Girls Toilet', 0xF44336);
+            createFirstRoom(28, floorHeight, 30, 8, 8, 'AF0114 - Class Room', 0x4CAF50);
+            createFirstRoom(20, floorHeight, 30, 8, 8, 'AF0115 - CSE Dept Faculty', 0xE91E63);
+            createFirstRoom(12, floorHeight, 30, 8, 8, 'AF0116 - Skill Development Center', 0xFF9800);
+
+
+            // Open atrium with railings
+            createOpenAtrium(floorHeight);
+
+            addFirstFloorLabels(floorHeight);
+        }
+
+        function buildSecondFloor() {
+            const floorHeight = 16;
+            
+            // Second floor with hole for open area (same as 1st floor)
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: 0xd8d8d8,
+                transparent: true,
+                opacity: 0.9
+            });
+
+            // Floor sections around open area (same as 1st floor)
+            const frontFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 15), floorMaterial);
+            frontFloor.rotation.x = -Math.PI / 2;
+            frontFloor.position.set(0, floorHeight, 27.5);
+            frontFloor.receiveShadow = true;
+            scene.add(frontFloor);
+            secondFloorObjects.push(frontFloor);
+
+            const backFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 15), floorMaterial);
+            backFloor.rotation.x = -Math.PI / 2;
+            backFloor.position.set(0, floorHeight, -27.5);
+            backFloor.receiveShadow = true;
+            scene.add(backFloor);
+            secondFloorObjects.push(backFloor);
+
+            const leftFloor = new THREE.Mesh(new THREE.PlaneGeometry(22.5, 40), floorMaterial);
+            leftFloor.rotation.x = -Math.PI / 2;
+            leftFloor.position.set(-28.75, floorHeight, 0);
+            leftFloor.receiveShadow = true;
+            scene.add(leftFloor);
+            secondFloorObjects.push(leftFloor);
+
+            const rightFloor = new THREE.Mesh(new THREE.PlaneGeometry(22.5, 40), floorMaterial);
+            rightFloor.rotation.x = -Math.PI / 2;
+            rightFloor.position.set(28.75, floorHeight, 0);
+            rightFloor.receiveShadow = true;
+            scene.add(rightFloor);
+            secondFloorObjects.push(rightFloor);
+
+            // Outer walls
+            const wallHeight = 5;
+            const leftWall2 = createWall(-40, floorHeight + wallHeight/2, 0, 1, wallHeight, 70, 0x777777);
+            const rightWall2 = createWall(40, floorHeight + wallHeight/2, 0, 1, wallHeight, 70, 0x777777);
+            const backWall2 = createWall(0, floorHeight + wallHeight/2, -35, 80, wallHeight, 1, 0x777777);
+            const frontWall2 = createWall(0, floorHeight + wallHeight/2, 35, 80, wallHeight, 1, 0x777777);
+            secondFloorObjects.push(leftWall2, rightWall2, backWall2, frontWall2);
+
+            // 2nd Floor front entrance area - 8 rooms exactly opposite to back rooms
+            createSecondRoom(-28, floorHeight, 30, 8, 8, 'AS0219 - Girls Washroom', 0xE91E63);
+            createSecondRoom(-20, floorHeight, 30, 8, 8, 'AS0220 - Classroom', 0x4CAF50);
+            createSecondRoom(-12, floorHeight, 30, 8, 8, 'AS0221 - Classroom', 0x4CAF50);
+            createSecondRoom(-4, floorHeight, 30, 8, 8, 'AT0315-A Tutorial Room', 0x9C27B0);
+            createSecondRoom(4, floorHeight, 30, 8, 8, 'Faculty Department', 0xFF9800);
+            createSecondRoom(12, floorHeight, 30, 8, 8, 'AS0201 - Classroom', 0x4CAF50);
+            createSecondRoom(20, floorHeight, 30, 8, 8, 'AS0202 - Language Lab', 0x2196F3);
+            createSecondRoom(28, floorHeight, 30, 8, 8, 'AS0203 - Classroom', 0x4CAF50);
+
+            // Left vertical side - 3 rooms
+            createSecondRoom(-36, floorHeight, 12, 8, 8, 'AS0218 - Classroom', 0x4CAF50);
+            createSecondRoom(-36, floorHeight, 4, 8, 8, 'AS0217 - Classroom', 0x4CAF50);
+            createSecondRoom(-36, floorHeight, -4, 8, 8, 'AS0216 - Classroom', 0x4CAF50);
+
+            // Right vertical side - 4 rooms
+            createSecondRoom(36, floorHeight, 8, 8, 8, 'AT0316 - Dept of Mechanical', 0xF44336);
+            createSecondRoom(36, floorHeight, 0, 8, 8, 'AS0205 - Classroom', 0x4CAF50);
+            createSecondRoom(36, floorHeight, -8, 8, 8, 'AS0206 - Classroom', 0x4CAF50);
+            createSecondRoom(36, floorHeight, -16, 8, 8, 'AS0207 - Boys Washroom', 0x795548);
+
+            // Back horizontal side - 8 rooms from left to right
+            createSecondRoom(-28, floorHeight, -30, 8, 8, 'Laboratory AS0215', 0x1976D2);
+            createSecondRoom(-20, floorHeight, -30, 8, 8, 'Language Lab AS0214', 0x2196F3);
+            createSecondRoom(-12, floorHeight, -30, 8, 8, 'AS0213 - Classroom', 0x4CAF50);
+            createSecondRoom(-4, floorHeight, -30, 8, 8, 'AT0314-B Tutorial Room', 0x9C27B0);
+            createSecondRoom(4, floorHeight, -30, 8, 8, 'AS0211 - Dept of ECE', 0xFF9800);
+            createSecondRoom(12, floorHeight, -30, 8, 8, 'AT0314-A Tutorial Room', 0x9C27B0);
+            createSecondRoom(20, floorHeight, -30, 8, 8, 'AS0209 - Classroom', 0x4CAF50);
+            createSecondRoom(28, floorHeight, -30, 8, 8, 'AS0208 - Classroom', 0x4CAF50);
+
+            // Open atrium on 2nd floor - same as 1st floor
+            createSecondFloorOpenAtrium(floorHeight);
+
+            // WALKWAY - same as 1st floor (70x60) with hole for atrium
+            const corridorMaterial = new THREE.MeshLambertMaterial({
+                color: 0x8B4513,
+                transparent: true,
+                opacity: 0.9
+            });
+            
+            // Front walkway section (70x10)
+            const frontWalkway = new THREE.Mesh(new THREE.PlaneGeometry(70, 10), corridorMaterial);
+            frontWalkway.rotation.x = -Math.PI / 2;
+            frontWalkway.position.set(0, floorHeight + 0.005, 25);
+            frontWalkway.userData = { name: '2nd Floor Walkway', type: 'walkway' };
+            scene.add(frontWalkway);
+            allRooms.push(frontWalkway);
+            allSecondRooms.push(frontWalkway);
+            secondFloorObjects.push(frontWalkway);
+
+            // Back walkway section (70x10)  
+            const backWalkway = new THREE.Mesh(new THREE.PlaneGeometry(70, 10), corridorMaterial);
+            backWalkway.rotation.x = -Math.PI / 2;
+            backWalkway.position.set(0, floorHeight + 0.005, -25);
+            backWalkway.userData = { name: '2nd Floor Walkway', type: 'walkway' };
+            scene.add(backWalkway);
+            allRooms.push(backWalkway);
+            allSecondRooms.push(backWalkway);
+            secondFloorObjects.push(backWalkway);
+
+            // Left walkway section (17.5x40)
+            const leftWalkway = new THREE.Mesh(new THREE.PlaneGeometry(17.5, 40), corridorMaterial);
+            leftWalkway.rotation.x = -Math.PI / 2;
+            leftWalkway.position.set(-26.25, floorHeight + 0.005, 0);
+            leftWalkway.userData = { name: '2nd Floor Walkway', type: 'walkway' };
+            scene.add(leftWalkway);
+            allRooms.push(leftWalkway);
+            allSecondRooms.push(leftWalkway);
+            secondFloorObjects.push(leftWalkway);
+
+            // Right walkway section (17.5x40)
+            const rightWalkway = new THREE.Mesh(new THREE.PlaneGeometry(17.5, 40), corridorMaterial);
+            rightWalkway.rotation.x = -Math.PI / 2;
+            rightWalkway.position.set(26.25, floorHeight + 0.005, 0);
+            rightWalkway.userData = { name: '2nd Floor Walkway', type: 'walkway' };
+            scene.add(rightWalkway);
+            allRooms.push(rightWalkway);
+            allSecondRooms.push(rightWalkway);
+            secondFloorObjects.push(rightWalkway);
+
+            addSecondFloorLabels(floorHeight);
+        }
+
+        function createSteps(x, y, z, width, depth, name) {
+            const stepHeight = 0.3;
+            const numSteps = 6;
+            const stepDepth = depth / numSteps;
+            const stepsGroup = new THREE.Group();
+            stepsGroup.position.set(x, y, z);
+            stepsGroup.userData = { name: name, type: 'utility' };
+
+            for (let i = 0; i < numSteps; i++) {
+                const stepGeometry = new THREE.BoxGeometry(width, stepHeight * (i + 1), stepDepth);
+                const stepMaterial = new THREE.MeshLambertMaterial({ color: 0x666666 });
+                const step = new THREE.Mesh(stepGeometry, stepMaterial);
+                step.position.set(0, stepHeight * (i + 1) / 2, -(i - numSteps/2) * stepDepth);
+                step.castShadow = true;
+                step.receiveShadow = true;
+                stepsGroup.add(step);
+            }
+
+            scene.add(stepsGroup);
+            allRooms.push(stepsGroup);
+            allGroundRooms.push(stepsGroup);
+            groundFloorObjects.push(stepsGroup);
+        }
+
+        function createConnectingStairs(x, y, z, width, depth, targetHeight) {
+            const stepHeight = 0.4;
+            const numSteps = Math.ceil(targetHeight / stepHeight);
+            const stepDepth = depth / numSteps;
+            const stepsGroup = new THREE.Group();
+            stepsGroup.position.set(x, y, z);
+            stepsGroup.userData = { name: `Stairs to Floor ${targetHeight === 8 ? '1st' : '2nd'}`, type: 'utility' };
+
+            for (let i = 0; i < numSteps; i++) {
+                const stepGeometry = new THREE.BoxGeometry(width, stepHeight * (i + 1), stepDepth);
+                const stepMaterial = new THREE.MeshLambertMaterial({ color: 0x555555 });
+                const step = new THREE.Mesh(stepGeometry, stepMaterial);
+                step.position.set(0, stepHeight * (i + 1) / 2, -(i - numSteps/2) * stepDepth);
+                step.castShadow = true;
+                step.receiveShadow = true;
+                stepsGroup.add(step);
+            }
+
+            scene.add(stepsGroup);
+            allRooms.push(stepsGroup);
+            if (targetHeight === 8) {
+                allFirstRooms.push(stepsGroup);
+                firstFloorObjects.push(stepsGroup);
+            } else {
+                allSecondRooms.push(stepsGroup);
+                secondFloorObjects.push(stepsGroup);
+            }
+        }
+
+        function createGroundRoom(x, y, z, width, depth, name, color) {
+            const wallHeight = 4;
+            const wallThickness = 0.3;
+            const roomGroup = new THREE.Group();
+            roomGroup.position.set(x, y, z);
+            roomGroup.userData = { name: name, type: 'room' };
+
+            // Room floor
+            const floorGeometry = new THREE.PlaneGeometry(width, depth);
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.6
+            });
+            const roomFloor = new THREE.Mesh(floorGeometry, floorMaterial);
+            roomFloor.rotation.x = -Math.PI / 2;
+            roomFloor.position.y = 0.02;
+            roomFloor.receiveShadow = true;
+            roomGroup.add(roomFloor);
+
+            // Room walls
+            createWallInGroup(0, wallHeight/2, -depth/2, width, wallHeight, wallThickness, 0x888888, roomGroup);
+            createWallInGroup(0, wallHeight/2, depth/2, width, wallHeight, wallThickness, 0x888888, roomGroup);
+            createWallInGroup(-width/2, wallHeight/2, 0, wallThickness, wallHeight, depth, 0x888888, roomGroup);
+            createWallInGroup(width/2, wallHeight/2, 0, wallThickness, wallHeight, depth, 0x888888, roomGroup);
+
+            scene.add(roomGroup);
+            allRooms.push(roomGroup);
+            allGroundRooms.push(roomGroup);
+            groundFloorObjects.push(roomGroup);
+        }
+
+        function createFirstRoom(x, y, z, width, depth, name, color) {
+            const wallHeight = 4;
+            const wallThickness = 0.3;
+            const roomGroup = new THREE.Group();
+            roomGroup.position.set(x, y, z);
+            roomGroup.userData = { name: name, type: 'room' };
+
+            // Room floor
+            const floorGeometry = new THREE.PlaneGeometry(width, depth);
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.7
+            });
+            const roomFloor = new THREE.Mesh(floorGeometry, floorMaterial);
+            roomFloor.rotation.x = -Math.PI / 2;
+            roomFloor.position.y = 0.02;
+            roomFloor.receiveShadow = true;
+            roomGroup.add(roomFloor);
+
+            // Room walls
+            createWallInGroup(0, wallHeight/2, -depth/2, width, wallHeight, wallThickness, 0x999999, roomGroup);
+            createWallInGroup(0, wallHeight/2, depth/2, width, wallHeight, wallThickness, 0x999999, roomGroup);
+            createWallInGroup(-width/2, wallHeight/2, 0, wallThickness, wallHeight, depth, 0x999999, roomGroup);
+            createWallInGroup(width/2, wallHeight/2, 0, wallThickness, wallHeight, depth, 0x999999, roomGroup);
+
+            scene.add(roomGroup);
+            allRooms.push(roomGroup);
+            allFirstRooms.push(roomGroup);
+            firstFloorObjects.push(roomGroup);
+        }
+
+        function createSecondRoom(x, y, z, width, depth, name, color) {
+            const wallHeight = 4;
+            const wallThickness = 0.3;
+            const roomGroup = new THREE.Group();
+            roomGroup.position.set(x, y, z);
+            roomGroup.userData = { name: name, type: 'room' };
+
+            // Room floor
+            const floorGeometry = new THREE.PlaneGeometry(width, depth);
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.8
+            });
+            const roomFloor = new THREE.Mesh(floorGeometry, floorMaterial);
+            roomFloor.rotation.x = -Math.PI / 2;
+            roomFloor.position.y = 0.02;
+            roomFloor.receiveShadow = true;
+            roomGroup.add(roomFloor);
+
+            // Room walls
+            createWallInGroup(0, wallHeight/2, -depth/2, width, wallHeight, wallThickness, 0xaaaaaa, roomGroup);
+            createWallInGroup(0, wallHeight/2, depth/2, width, wallHeight, wallThickness, 0xaaaaaa, roomGroup);
+            createWallInGroup(-width/2, wallHeight/2, 0, wallThickness, wallHeight, depth, 0xaaaaaa, roomGroup);
+            createWallInGroup(width/2, wallHeight/2, 0, wallThickness, wallHeight, depth, 0xaaaaaa, roomGroup);
+
+            scene.add(roomGroup);
+            allRooms.push(roomGroup);
+            allSecondRooms.push(roomGroup);
+            secondFloorObjects.push(roomGroup);
+        }
+
+        function createWall(x, y, z, width, height, depth, color) {
+            const wallGeometry = new THREE.BoxGeometry(width, height, depth);
+            const wallMaterial = new THREE.MeshLambertMaterial({ color: color });
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(x, y, z);
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            scene.add(wall);
+            return wall;
+        }
+
+        function createWallInGroup(x, y, z, width, height, depth, color, parent) {
+            const wallGeometry = new THREE.BoxGeometry(width, height, depth);
+            const wallMaterial = new THREE.MeshLambertMaterial({ color: color });
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(x, y, z);
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            parent.add(wall);
+        }
+
+        function createGlassDivider(x, y, z, width, height, depth, color) {
+            const glassMaterial = new THREE.MeshLambertMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.3
+            });
+            const dividerGeometry = new THREE.BoxGeometry(width, height, depth);
+            const divider = new THREE.Mesh(dividerGeometry, glassMaterial);
+            divider.position.set(x, y + height/2, z);
+            divider.castShadow = false;
+            divider.receiveShadow = true;
+            scene.add(divider);
+            firstFloorObjects.push(divider);
+        }
+
+        function createOpenAtrium(floorHeight) {
+            const openAreaWidth = 35;
+            const openAreaDepth = 40;
+            
+            // Create safety railings around the open area
+            const railingHeight = 1.2;
+            const railingThickness = 0.1;
+            const railingMaterial = new THREE.MeshLambertMaterial({ color: 0x444444 });
+            
+            // Front railing
+            const frontRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(openAreaWidth + 0.2, railingHeight, railingThickness),
+                railingMaterial
+            );
+            frontRailing.position.set(0, floorHeight + railingHeight/2, openAreaDepth/2);
+            scene.add(frontRailing);
+            firstFloorObjects.push(frontRailing);
+            
+            // Back railing  
+            const backRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(openAreaWidth + 0.2, railingHeight, railingThickness),
+                railingMaterial
+            );
+            backRailing.position.set(0, floorHeight + railingHeight/2, -openAreaDepth/2);
+            scene.add(backRailing);
+            firstFloorObjects.push(backRailing);
+            
+            // Left railing
+            const leftRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(railingThickness, railingHeight, openAreaDepth),
+                railingMaterial
+            );
+            leftRailing.position.set(-openAreaWidth/2, floorHeight + railingHeight/2, 0);
+            scene.add(leftRailing);
+            firstFloorObjects.push(leftRailing);
+            
+            // Right railing
+            const rightRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(railingThickness, railingHeight, openAreaDepth),
+                railingMaterial
+            );
+            rightRailing.position.set(openAreaWidth/2, floorHeight + railingHeight/2, 0);
+            scene.add(rightRailing);
+            firstFloorObjects.push(rightRailing);
+
+            // Create INVISIBLE detection zone for click interaction
+            const openAreaGroup = new THREE.Group();
+            openAreaGroup.position.set(0, floorHeight, 0);
+            openAreaGroup.userData = { name: 'Open Area - View Garden Below', type: 'open_area' };
+            
+            const clickDetector = new THREE.Mesh(
+                new THREE.BoxGeometry(openAreaWidth, 0.1, openAreaDepth),
+                new THREE.MeshLambertMaterial({
+                    transparent: true,
+                    opacity: 0,
+                    visible: false
+                })
+            );
+            clickDetector.position.y = 0.5;
+            openAreaGroup.add(clickDetector);
+            
+            scene.add(openAreaGroup);
+            allRooms.push(openAreaGroup);
+            allFirstRooms.push(openAreaGroup);
+            firstFloorObjects.push(openAreaGroup);
+        }
+
+        function createSecondFloorOpenAtrium(floorHeight) {
+            const openAreaWidth = 35;
+            const openAreaDepth = 40;
+            
+            // Create safety railings around the open area (same as 1st floor)
+            const railingHeight = 1.2;
+            const railingThickness = 0.1;
+            const railingMaterial = new THREE.MeshLambertMaterial({ color: 0x444444 });
+            
+            // Front railing
+            const frontRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(openAreaWidth + 0.2, railingHeight, railingThickness),
+                railingMaterial
+            );
+            frontRailing.position.set(0, floorHeight + railingHeight/2, openAreaDepth/2);
+            scene.add(frontRailing);
+            secondFloorObjects.push(frontRailing);
+            
+            // Back railing  
+            const backRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(openAreaWidth + 0.2, railingHeight, railingThickness),
+                railingMaterial
+            );
+            backRailing.position.set(0, floorHeight + railingHeight/2, -openAreaDepth/2);
+            scene.add(backRailing);
+            secondFloorObjects.push(backRailing);
+            
+            // Left railing
+            const leftRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(railingThickness, railingHeight, openAreaDepth),
+                railingMaterial
+            );
+            leftRailing.position.set(-openAreaWidth/2, floorHeight + railingHeight/2, 0);
+            scene.add(leftRailing);
+            secondFloorObjects.push(leftRailing);
+            
+            // Right railing
+            const rightRailing = new THREE.Mesh(
+                new THREE.BoxGeometry(railingThickness, railingHeight, openAreaDepth),
+                railingMaterial
+            );
+            rightRailing.position.set(openAreaWidth/2, floorHeight + railingHeight/2, 0);
+            scene.add(rightRailing);
+            secondFloorObjects.push(rightRailing);
+
+            // Create INVISIBLE detection zone for click interaction
+            const openAreaGroup = new THREE.Group();
+            openAreaGroup.position.set(0, floorHeight, 0);
+            openAreaGroup.userData = { name: 'Open Area - View Garden Below', type: 'open_area' };
+            
+            const clickDetector = new THREE.Mesh(
+                new THREE.BoxGeometry(openAreaWidth, 0.1, openAreaDepth),
+                new THREE.MeshLambertMaterial({
+                    transparent: true,
+                    opacity: 0,
+                    visible: false
+                })
+            );
+            clickDetector.position.y = 0.5;
+            openAreaGroup.add(clickDetector);
+            
+            scene.add(openAreaGroup);
+            allRooms.push(openAreaGroup);
+            allSecondRooms.push(openAreaGroup);
+            secondFloorObjects.push(openAreaGroup);
+        }
+
+        function addGroundFloorLabels() {
+            const labelHeight = 6.5;
+            
+            createLabel(0, 34, 'ENTRANCE STEPS', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(20, 30, 'OFFICE ROOM', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(28, 30, 'CLASS ROOM AG0021', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(36, 30, 'CLASS ROOM AG0020', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(-20, 30, 'PRINCIPAL ROOM AG0001', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(-36, 12, 'Classroom AG0004', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(-36, 4, 'Classroom AG0005', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(36, 12, 'Classroom AG0019', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(36, 4, 'Classroom AG0018', labelHeight, groundFloorLabels, groundFloorObjects);
+            createLabel(0, 0, '🌿 GARDEN', labelHeight, groundFloorLabels, groundFloorObjects);
+        }
+
+        function addFirstFloorLabels(floorHeight) {
+            const labelHeight = floorHeight + 6.5;
+
+            createLabel(-12, 30, 'AF0102 - TUTORIAL ROOM', labelHeight, firstFloorLabels, firstFloorObjects);
+            createLabel(-20, 30, 'AF0103 - CLASS ROOM', labelHeight, firstFloorLabels, firstFloorObjects);
+            createLabel(-36, 8, 'AF0105 - SEMINAR HALL', labelHeight, firstFloorLabels, firstFloorObjects);
+            createLabel(-20, -30, 'AF0108 - COMPUTER LAB 1', labelHeight, firstFloorLabels, firstFloorObjects);
+            createLabel(8, -30, 'AF0109 - COMPUTER LAB 2', labelHeight, firstFloorLabels, firstFloorObjects);
+            createLabel(20, 30, 'AF0115 - CSE DEPT FACULTY', labelHeight, firstFloorLabels, firstFloorObjects);
+            createLabel(0, 0, '🌿 OPEN ATRIUM', labelHeight, firstFloorLabels, firstFloorObjects);
+        }
+
+        function addSecondFloorLabels(floorHeight) {
+            const labelHeight = floorHeight + 6.5;
+
+            // Entrance area rooms - moved to exact opposite positions of back rooms
+            createLabel(-28, 30, 'AS0219 - GIRLS WASHROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-20, 30, 'AS0220 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-12, 30, 'AS0221 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-4, 30, 'AT0315-A TUTORIAL ROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(4, 30, 'FACULTY DEPARTMENT', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(12, 30, 'AS0201 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(20, 30, 'AS0202 - LANGUAGE LAB', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(28, 30, 'AS0203 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+
+            // Left vertical side
+            createLabel(-36, 12, 'AS0218 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-36, 4, 'AS0217 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-36, -4, 'AS0216 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+
+            // Right vertical side
+            createLabel(36, 8, 'AT0316 - DEPT OF MECHANICAL', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(36, 0, 'AS0205 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(36, -8, 'AS0206 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(36, -16, 'AS0207 - BOYS WASHROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+
+            // Back horizontal side
+            createLabel(-28, -30, 'LABORATORY AS0215', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-20, -30, 'LANGUAGE LAB AS0214', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-12, -30, 'AS0213 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(-4, -30, 'AT0314-B TUTORIAL ROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(4, -30, 'AS0211 - DEPT OF ECE', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(12, -30, 'AT0314-A TUTORIAL ROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(20, -30, 'AS0209 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+            createLabel(28, -30, 'AS0208 - CLASSROOM', labelHeight, secondFloorLabels, secondFloorObjects);
+
+            // Open atrium label for 2nd floor
+            createLabel(0, 0, '🌿 OPEN ATRIUM - View Garden Below', labelHeight, secondFloorLabels, secondFloorObjects);
+        }
+
+        function createLabel(x, z, text, height, labelArray, objectArray) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 300;
+            canvas.height = 80;
+
+            context.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.strokeStyle = '#333';
+            context.lineWidth = 3;
+            context.strokeRect(3, 3, canvas.width-6, canvas.height-6);
+            context.fillStyle = '#333';
+            context.font = 'bold 14px Arial';
+            context.textAlign = 'center';
+            
+            // Handle long text by splitting into multiple lines
+            const words = text.split(' ');
+            if (words.length > 3) {
+                const firstLine = words.slice(0, Math.ceil(words.length/2)).join(' ');
+                const secondLine = words.slice(Math.ceil(words.length/2)).join(' ');
+                context.fillText(firstLine, canvas.width/2, canvas.height/2 - 8);
+                context.fillText(secondLine, canvas.width/2, canvas.height/2 + 12);
+            } else {
+                context.fillText(text, canvas.width/2, canvas.height/2 + 5);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.position.set(x, height, z);
+            sprite.scale.set(6, 1.6, 1);
+            scene.add(sprite);
+            allLabels.push(sprite);
+            labelArray.push(sprite);
+            objectArray.push(sprite);
+        }
+
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            
+            let roomsToCheck = [];
+            if (currentView === 'ground') {
+                roomsToCheck = allGroundRooms;
+            } else if (currentView === 'first') {
+                roomsToCheck = allFirstRooms;
+            } else if (currentView === 'second') {
+                roomsToCheck = allSecondRooms;
+            } else {
+                roomsToCheck = allRooms;
+            }
+            
+            const intersects = raycaster.intersectObjects(roomsToCheck, true);
+            renderer.domElement.style.cursor = intersects.length > 0 ? 'pointer' : 'default';
+        }
+
+        function onMouseClick(event) {
+            raycaster.setFromCamera(mouse, camera);
+            
+            let roomsToCheck = [];
+            if (currentView === 'ground') {
+                roomsToCheck = allGroundRooms;
+            } else if (currentView === 'first') {
+                roomsToCheck = allFirstRooms;
+            } else if (currentView === 'second') {
+                roomsToCheck = allSecondRooms;
+            } else {
+                roomsToCheck = allRooms;
+            }
+            
+            const intersects = raycaster.intersectObjects(roomsToCheck, true);
+            if (intersects.length > 0) {
+                let roomObject = intersects[0].object;
+                while (roomObject.parent && !roomObject.userData.name) {
+                    roomObject = roomObject.parent;
+                }
+                if (roomObject.userData && roomObject.userData.name) {
+                    showRoomDetails(roomObject.userData.name);
+                }
+            }
+        }
+function showRoomDetails(roomName) {
+    const details = document.getElementById('roomDetails');
+    const title = document.getElementById('roomTitle');
+    const description = document.getElementById('roomDescription');
+    const schedule = document.getElementById('roomSchedule');
+
+    title.textContent = roomName;
+
+    if (roomData[roomName]) {
+        const room = roomData[roomName];
+        description.innerHTML = `
+            <strong>Type:</strong> ${room.type}<br>
+            <strong>Capacity:</strong> ${room.capacity} people<br>
+            <strong>Description:</strong> ${room.description}
+        `;
+// Find assigned branch for this room
+const assignedBranch = localStorage.getItem('assignedRoom_' + roomName);
+if (assignedBranch) {
+    const assigned = JSON.parse(localStorage.getItem('assignedTimetable_' + assignedBranch));
+   // ...existing code...
+if (assigned && assigned.timetable) {
+    // Get current day and period
+    const now = new Date();
+    const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const today = dayNames[now.getDay()];
+    // Map time to period (customize as per your college timings)
+    // Example: Period 1: 9:00-9:50, Period 2: 9:50-10:40, etc.
+    const periodTimes = [
+        { start: 9, end: 9.833 },   // 9:00 - 9:50
+        { start: 9.833, end: 10.667 }, // 9:50 - 10:40
+        { start: 10.667, end: 11.5 },  // 10:40 - 11:30
+        { start: 11.5, end: 12.333 },  // 11:30 - 12:20
+        { start: 12.333, end: 13.167 },// 12:20 - 1:10
+        { start: 13.167, end: 14 },    // 1:10 - 2:00
+        { start: 14, end: 14.833 },    // 2:00 - 2:50
+        { start: 14.833, end: 15.667 } // 2:50 - 3:40
+    ];
+    let currentHour = now.getHours() + now.getMinutes()/60;
+    let currentPeriod = -1;
+    for (let i = 0; i < periodTimes.length; i++) {
+        if (currentHour >= periodTimes[i].start && currentHour < periodTimes[i].end) {
+            currentPeriod = i;
+            break;
+        }
+    }
+    let html = `<h5>📅 Assigned Timetable for ${assignedBranch}:</h5>`;
+    if (today in assigned.timetable && currentPeriod !== -1 && assigned.timetable[today][currentPeriod]) {
+        const entry = assigned.timetable[today][currentPeriod];
+        html += `<div style="font-size:16px;padding:8px 0;">
+            <b>Today: ${today}</b><br>
+            <b>Current Period: ${currentPeriod+1}</b><br>
+            <b>Subject:</b> ${entry.subject}<br>
+            <b>Faculty:</b> ${entry.faculty}
+        </div>`;
+    } else {
+        html += `<div style="color:#888;">No class scheduled for now.</div>`;
+    }
+    // Optionally, add a button to show full timetable
+    html += `<details><summary style="cursor:pointer;">Show Full Timetable</summary><div style="overflow-x:auto;">`;
+    // Full timetable as before
+    const days = Object.keys(assigned.timetable);
+    const periods = assigned.timetable[days[0]].length;
+    html += '<table border="1" style="width:100%;font-size:12px;border-collapse:collapse;"><tr><th>Day</th>';
+    for (let p = 1; p <= periods; p++) html += `<th>Period ${p}</th>`;
+    html += '</tr>';
+    for (let day of days) {
+        html += `<tr><td>${day}</td>`;
+        for (let p = 0; p < periods; p++) {
+            const entry = assigned.timetable[day][p];
+            html += `<td>${entry.subject}<br><span style="font-size:11px;color:#555;">${entry.faculty}</span></td>`;
+        }
+        html += '</tr>';
+    }
+    html += '</table></div></details>';
+    schedule.innerHTML = html;
+    details.style.display = 'block';
+    setTimeout(() => {
+        details.style.display = 'none';
+    }, 8000);
+    return;
+}
+// ...existing code...
+        }
+
+        // Fallback: show sample schedule
+        // ...your existing sample schedule code...
+    } else {
+        description.textContent = 'Room information not available.';
+        schedule.innerHTML = '';
+    }
+
+    details.style.display = 'block';
+    setTimeout(() => {
+        details.style.display = 'none';
+    }, 8000);
+}
+function searchRoom() {
+    const searchTerm = document.getElementById('roomSearch').value.toLowerCase();
+    const foundRoom = allRooms.find(room => 
+        room.userData.name && room.userData.name.toLowerCase().includes(searchTerm)
+    );
+    if (foundRoom) {
+        // Highlight and focus on found room
+        camera.position.set(
+            foundRoom.position.x, 
+            foundRoom.position.y + 15, 
+            foundRoom.position.z + 20
+        );
+        camera.lookAt(foundRoom.position);
+        showRoomDetails(foundRoom.userData.name);
+    } else {
+        alert('Room not found!');
+    }
+}
+        function viewGroundFloor() {
+            currentView = 'ground';
+            camera.position.set(0, 30, 60);
+            camera.lookAt(0, 0, 0);
+            autoRotate = false;
+            
+            firstFloorObjects.forEach(obj => obj.visible = false);
+            secondFloorObjects.forEach(obj => obj.visible = false);
+            groundFloorObjects.forEach(obj => obj.visible = true);
+            
+            updateActiveButton('groundBtn');
+            document.getElementById('floorInfo').innerHTML = '<strong>Ground Floor View</strong>';
+        }
+
+        function viewFirstFloor() {
+            currentView = 'first';
+            camera.position.set(0, 40, 60);
+            camera.lookAt(0, 8, 0);
+            autoRotate = false;
+            
+            groundFloorObjects.forEach(obj => obj.visible = false);
+            secondFloorObjects.forEach(obj => obj.visible = false);
+            firstFloorObjects.forEach(obj => obj.visible = true);
+            
+            updateActiveButton('firstBtn');
+            document.getElementById('floorInfo').innerHTML = '<strong>1st Floor View</strong>';
+        }
+
+        function viewSecondFloor() {
+            currentView = 'second';
+            camera.position.set(0, 50, 60);
+            camera.lookAt(0, 16, 0);
+            autoRotate = false;
+            
+            groundFloorObjects.forEach(obj => obj.visible = false);
+            firstFloorObjects.forEach(obj => obj.visible = false);
+            secondFloorObjects.forEach(obj => obj.visible = true);
+            
+            updateActiveButton('secondBtn');
+            document.getElementById('floorInfo').innerHTML = '<strong>2nd Floor View</strong>';
+        }
+
+        function viewAllFloors() {
+            currentView = 'all';
+            camera.position.set(0, 60, 80);
+            camera.lookAt(0, 8, 0);
+            autoRotate = false;
+            
+            groundFloorObjects.forEach(obj => obj.visible = true);
+            firstFloorObjects.forEach(obj => obj.visible = true);
+            secondFloorObjects.forEach(obj => obj.visible = true);
+            
+            updateActiveButton('allBtn');
+            document.getElementById('floorInfo').innerHTML = '<strong>All Floors View</strong>';
+        }
+
+        function updateActiveButton(activeId) {
+            ['groundBtn', 'firstBtn', 'secondBtn', 'allBtn'].forEach(id => {
+                document.getElementById(id).classList.remove('active');
+            });
+            document.getElementById(activeId).classList.add('active');
+        }
+
+        function toggleWireframe() {
+            wireframeMode = !wireframeMode;
+            scene.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    if (Array.isArray(child.material)) {
+                        child.material.forEach(mat => mat.wireframe = wireframeMode);
+                    } else {
+                        child.material.wireframe = wireframeMode;
+                    }
+                }
+            });
+        }
+
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+        }
+
+        function resetCamera() {
+            if (currentView === 'ground') {
+                viewGroundFloor();
+            } else if (currentView === 'first') {
+                viewFirstFloor();
+            } else if (currentView === 'second') {
+                viewSecondFloor();
+            } else {
+                viewAllFloors();
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (autoRotate) {
+                const time = Date.now() * 0.0003;
+                const radius = 80;
+                camera.position.x = Math.cos(time) * radius;
+                camera.position.z = Math.sin(time) * radius;
+                
+                if (currentView === 'ground') {
+                    camera.lookAt(0, 0, 0);
+                } else if (currentView === 'first') {
+                    camera.lookAt(0, 8, 0);
+                } else if (currentView === 'second') {
+                    camera.lookAt(0, 16, 0);
+                } else {
+                    camera.lookAt(0, 8, 0);
+                }
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+     </script>
+  <!-- Timetable Modal START -->
+    <div id="timeTableModal">
+/* Add this to your modal inner box style */
+<div style="background:#fff; color:#222; border-radius:10px; padding:24px; min-width:340px; max-width:90vw; margin:auto; position:relative; max-height:90vh; overflow:auto;">
+                <h3 style="margin-top:0;">Auto Time Table Generator</h3>
+            <form id="autoTimeTableForm">
+                <label>Year-Branch (comma separated):<br>
+                    <input type="text" id="autoRooms" placeholder="1-CSE,2-ECE,3-MECH" required style="width:100%;margin-bottom:8px;">
+                </label><br>
+                <label>Subjects with Faculty (comma separated, use Subject:Faculty):<br>
+                    <input type="text" id="autoSubjects" placeholder="Math:Dr. A,Physics:Dr. B,English Lab:Dr. C" required style="width:100%;margin-bottom:8px;">
+                </label><br>
+                <label>Periods per day:<br>
+                    <input type="number" id="autoPeriods" value="6" min="1" max="12" required style="width:100%;margin-bottom:8px;">
+                </label><br>
+                <button type="submit" class="control-btn" style="background:#4CAF50;">Generate Timetable</button>
+                <button type="button" class="control-btn" style="background:#F44336;" onclick="closeTimeTableGenerator()">Close</button>
+            </form>
+            <div id="autoTTTable" style="margin-top:18px;max-height:50vh;overflow:auto;"></div>
+            <div id="savedTTTable" style="margin-top:18px;max-height:30vh;overflow:auto;"></div>
+        </div>
+    </div>
+<!-- Timetable Modal END -->
+<script>
+function openTimeTableGenerator() {
+    document.getElementById('timeTableModal').style.display = 'flex';
+    document.getElementById('autoTTTable').innerHTML = '';
+    showSavedTimetables();
+}
+function closeTimeTableGenerator() {
+    document.getElementById('timeTableModal').style.display = 'none';
+}
+window.openTimeTableGenerator = openTimeTableGenerator;
+window.closeTimeTableGenerator = closeTimeTableGenerator;
+function getSavedTimetables() {
+    return JSON.parse(localStorage.getItem('savedTimetables') || '{}');
+}
+function saveTimetable(branch, timetable, meta) {
+    const branchRoomMap = JSON.parse(localStorage.getItem('branchRoomMap') || '{}');
+    const all = getSavedTimetables();
+    all[branch] = { timetable, meta: {...meta, homeRoom: branchRoomMap[branch]}, savedAt: new Date().toLocaleString() };
+    localStorage.setItem('savedTimetables', JSON.stringify(all));
+    showSavedTimetables();
+}
+function deleteTimetable(branch) {
+    const all = getSavedTimetables();
+    delete all[branch];
+    localStorage.setItem('savedTimetables', JSON.stringify(all));
+    showSavedTimetables();
+}
+function applyTimetable(branch) {
+  const branchRoomMap = JSON.parse(localStorage.getItem('branchRoomMap') || '{}');
+    alert(`Timetable for ${branch} is now applied!`);
+    // Add your own logic here if needed
+}
+function assignTimetable(branch, room) {
+    const saved = getSavedTimetables();
+    if (saved[branch]) {
+        // Save the assigned timetable for this branch
+        localStorage.setItem('assignedTimetable_' + branch, JSON.stringify(saved[branch]));
+        // Save the room mapping (room name -> branch)
+        localStorage.setItem('assignedRoom_' + room, branch);
+        alert(`Timetable for ${branch} assigned to room ${room}!`);
+    } else {
+        alert('No saved timetable for this branch.');
+    }
+    showSavedTimetables();
+}
+window.assignTimetable = assignTimetable;
+function showSavedTimetables() {
+  const branchRoomMap = JSON.parse(localStorage.getItem('branchRoomMap') || '{}');
+    const saved = getSavedTimetables();
+    let html = '<h4>📚 Saved Timetables</h4>';
+    if (Object.keys(saved).length === 0) {
+        html += '<div style="color:#888;">No saved timetables.</div>';
+    }
+   function assignTimetable(branch, room) {
+     const branchRoomMap = JSON.parse(localStorage.getItem('branchRoomMap') || '{}');
+    const saved = getSavedTimetables();
+    if (saved[branch]) {
+        // Save the assigned timetable for this branch
+        localStorage.setItem('assignedTimetable_' + branch, JSON.stringify(saved[branch]));
+        // Save the room mapping
+        localStorage.setItem('assignedRoom_' + room, branch);
+        alert(`Timetable for ${branch} assigned!`);
+    } else {
+        alert('No saved timetable for this branch.');
+    }
+    showSavedTimetables();
+}
+window.assignTimetable = assignTimetable;
+  for (const branch in saved) {
+    html += `<div style="margin-bottom:8px;padding:8px;border:1px solid #eee;border-radius:6px;">
+        <b>${branch}</b> <span style="font-size:11px;color:#888;">(Saved: ${saved[branch].savedAt})</span>
+<button class="control-btn" style="background:#2196F3;" onclick="assignTimetable('${branch}', '${branchRoomMap[branch]}')">Assign</button>
+<button class="control-btn" style="background:#F44336;" onclick="deleteTimetable('${branch}')">Delete</button>
+        <details style="margin-top:4px;">
+            <summary style="cursor:pointer;">Show Timetable</summary>
+            <div style="overflow-x:auto;">${saved[branch].meta.html}</div>
+        </details>
+    </div>`;
+}
+    const el = document.getElementById('savedTTTable');
+    if (el) el.innerHTML = html;
+}
+
+// Make these functions available globally
+window.saveTimetable = saveTimetable;
+window.deleteTimetable = deleteTimetable;
+window.applyTimetable = applyTimetable;
+window.showSavedTimetables = showSavedTimetables;
+document.getElementById('autoTimeTableForm').onsubmit = function(e) {
+    e.preventDefault();
+    const branches = document.getElementById('autoRooms').value.split(',').map(s => s.trim()).filter(Boolean);
+    const subjectFacultyPairs = document.getElementById('autoSubjects').value.split(',').map(s => s.trim()).filter(Boolean);
+    const subjects = subjectFacultyPairs.map(pair => {
+        const [subject, faculty] = pair.split(':').map(x => x.trim());
+        return { subject, faculty };
+    });
+    const periods = parseInt(document.getElementById('autoPeriods').value, 10);
+    const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+    // Room assignment logic
+    // Define available rooms for each floor
+ const groundFirstRooms = [
+    'CLASS ROOM AG0020', 'CLASS ROOM AG0021', 'Classroom AG0004', 'Classroom AG0005', 'Classroom AG0018', 'Classroom AG0019',
+    'AF0103 - Class Room', 'AF0104 - Class Room', 'AF0110 - Class Room', 'AF0111 - Class Room', 'AF0112 - Class Room', 'AF0114 - Class Room',
+    'AF0102 - Tutorial Room', 'AF0105 - Seminar Hall', 'AF0115 - CSE Dept Faculty', 'AF0116 - Skill Development Center'
+];
+  const secondFloorRooms = [
+    'AS0220 - Classroom', 'AS0221 - Classroom', 'AS0201 - Classroom', 'AS0203 - Classroom', 'AS0218 - Classroom', 'AS0217 - Classroom', 'AS0216 - Classroom', 'AS0213 - Classroom', 'AS0205 - Classroom', 'AS0206 - Classroom', 'AS0209 - Classroom', 'AS0208 - Classroom'
+];
+const eceEvtRooms = [
+    'AS0211 - Dept of ECE', 'AT0316 - Dept of Mechanical', 'AS0202 - Language Lab', 'Language Lab AS0214', 'Laboratory AS0215'
+];
+
+    // Helper to parse branch and year
+  function getBranchYear(branchStr) {
+        // e.g. "2-CSE" => {year:2, branch:"CSE"}
+        const [year, ...branchParts] = branchStr.split('-');
+        return { year: parseInt(year), branch: branchParts.join('-').toUpperCase() };
+    }
+
+    // Assign rooms to branches
+    // ...inside your onsubmit handler, before localStorage.setItem('branchRoomMap', ...)
+
+// ...inside your onsubmit handler, before localStorage.setItem('branchRoomMap', ...)
+
+// Get rooms already used in saved timetables
+const saved = getSavedTimetables();
+const usedRooms = new Set();
+Object.values(saved).forEach(savedEntry => {
+    if (savedEntry.meta && savedEntry.meta.homeRoom) {
+        usedRooms.add(savedEntry.meta.homeRoom);
+    }
+});
+
+let branchRoomMap = {};
+let groundFirstIdx = 0, secondIdx = 0, eceEvtIdx = 0;
+
+function getNextAvailable(roomList) {
+    for (let room of roomList) {
+        if (!usedRooms.has(room) && !Object.values(branchRoomMap).includes(room)) {
+            usedRooms.add(room);
+            return room;
+        }
+    }
+    return null;
+}
+
+for (let b of branches) {
+    const { year, branch } = getBranchYear(b);
+    let assignedRoom = null;
+
+    if (
+        (branch === 'CSE' || branch === 'CSD' || branch === 'CSM' || branch === 'CIVIL' || branch === 'MECHANICAL')
+        && (year === 2 || year === 3 || year === 4)
+    ) {
+        assignedRoom = getNextAvailable(groundFirstRooms);
+    } else if (branch === 'ECE' || branch === 'EVT') {
+        assignedRoom = getNextAvailable(eceEvtRooms);
+    } else {
+        assignedRoom = getNextAvailable(secondFloorRooms);
+    }
+
+    if (!assignedRoom) {
+        assignedRoom = 'No Room';
+    }
+
+    branchRoomMap[b] = assignedRoom;
+}
+    localStorage.setItem('branchRoomMap', JSON.stringify(branchRoomMap));
+
+    // Find SH hour subject
+    const shSubject = subjects.find(subj => /sh/i.test(subj.subject));
+    const sportsSubject = subjects.find(subj => /sports/i.test(subj.subject));
+    const librarySubject = subjects.find(subj => /library/i.test(subj.subject));
+    const labSubjects = subjects.filter(subj => /lab/i.test(subj.subject));
+
+    // Decide SH hour slot (same for all classes)
+    let shDay = 'Wednesday';
+    let shPeriod = 2; // 3rd period (0-based)
+
+    // For each class, assign a unique day for Sports and Library, not same as SH
+    let availableDays = days.filter(d => d !== shDay);
+    let sportsDays = {};
+    let libraryDays = {};
+    for (let i = 0; i < branches.length; i++) {
+        // Rotate through available days for fairness
+        sportsDays[branches[i]] = availableDays[i % availableDays.length];
+        libraryDays[branches[i]] = availableDays[(i+1) % availableDays.length];
+        // Ensure sports and library are not on the same day
+        if (sportsDays[branches[i]] === libraryDays[branches[i]]) {
+            libraryDays[branches[i]] = availableDays[(i+2) % availableDays.length];
+        }
+    }
+
+    // Timetable: branch -> day -> period -> {subject, faculty}
+    let timetable = {};
+    // Track which faculty is teaching at each period for each day
+    let facultySchedule = {};
+    for (let day of days) {
+        facultySchedule[day] = {};
+        for (let p = 0; p < periods; p++) {
+            facultySchedule[day][p] = new Set();
+        }
+    }
+
+    for (let branch of branches) {
+        timetable[branch] = {};
+        // Track which day each lab is assigned for this branch
+        let labAssignedDay = {};
+        for (let subj of labSubjects) {
+            labAssignedDay[subj.subject + ':' + subj.faculty] = null;
+        }
+        // Track which days are used for labs to avoid two labs on same day
+        let labDaysUsed = {};
+
+        for (let day of days) {
+            timetable[branch][day] = [];
+            let periodAssigned = Array(periods).fill(false);
+
+            // SH hour (same for all classes)
+           // Always use the last period index for SH, Sports, and Library
+const lastPeriod = periods - 1;
+
+// SH hour (same for all classes)
+if (day === shDay && shSubject) {
+    timetable[branch][day][lastPeriod] = shSubject;
+    periodAssigned[lastPeriod] = true;
+    facultySchedule[day][lastPeriod].add(shSubject.faculty);
+}
+
+// Sports (unique day per class, not SH day)
+if (day === sportsDays[branch] && sportsSubject && !(day === shDay)) {
+    if (!periodAssigned[lastPeriod]) {
+        timetable[branch][day][lastPeriod] = sportsSubject;
+        periodAssigned[lastPeriod] = true;
+        facultySchedule[day][lastPeriod].add(sportsSubject.faculty);
+    }
+}
+
+// Library (unique day per class, not SH or Sports day)
+if (day === libraryDays[branch] && librarySubject && !(day === shDay) && !(day === sportsDays[branch])) {
+    if (!periodAssigned[lastPeriod]) {
+        timetable[branch][day][lastPeriod] = librarySubject;
+        periodAssigned[lastPeriod] = true;
+        facultySchedule[day][lastPeriod].add(librarySubject.faculty);
+    }
+}
+
+            // Labs: assign only once per week per lab, not on SH/Sports/Library day, not two labs on same day
+            for (let subj of labSubjects) {
+                let labKey = subj.subject + ':' + subj.faculty;
+                if (
+                    labAssignedDay[labKey] === null &&
+                    day !== shDay &&
+                    day !== sportsDays[branch] &&
+                    day !== libraryDays[branch] &&
+                    !labDaysUsed[day]
+                ) {
+                    // Try to assign to periods 0-1-2 or last 3 periods
+                    let canAssignMorning = [0,1,2].every(p => !periodAssigned[p] && !facultySchedule[day][p].has(subj.faculty));
+                    let canAssignAfternoon = [periods-3,periods-2,periods-1].every(p => !periodAssigned[p] && !facultySchedule[day][p].has(subj.faculty));
+                    if (canAssignMorning) {
+                        [0,1,2].forEach(p => {
+                            timetable[branch][day][p] = subj;
+                            periodAssigned[p] = true;
+                            facultySchedule[day][p].add(subj.faculty);
+                        });
+                        labAssignedDay[labKey] = day;
+                        labDaysUsed[day] = true;
+                    } else if (canAssignAfternoon) {
+                        let slots = [periods-3, periods-2, periods-1];
+                        slots.forEach(p => {
+                            timetable[branch][day][p] = subj;
+                            periodAssigned[p] = true;
+                            facultySchedule[day][p].add(subj.faculty);
+                        });
+                        labAssignedDay[labKey] = day;
+                        labDaysUsed[day] = true;
+                    }
+                }
+            }
+
+            // Then, assign other subjects to remaining periods
+            let shuffledSubjects = subjects.slice();
+            for (let i = shuffledSubjects.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledSubjects[i], shuffledSubjects[j]] = [shuffledSubjects[j], shuffledSubjects[i]];
+            }
+            let subjectIndexDay = 0;
+            for (let p = 0; p < periods; p++) {
+                if (periodAssigned[p]) continue; // Already assigned
+                // Find a subject not already teaching at this period and not lab/sports/library/SH
+                let assigned = false;
+                let attempts = 0;
+                while (!assigned && attempts < shuffledSubjects.length) {
+                    const subj = shuffledSubjects[subjectIndexDay % shuffledSubjects.length];
+                    if (
+                        !/lab/i.test(subj.subject) &&
+                        !/sports/i.test(subj.subject) &&
+                        !/library/i.test(subj.subject) &&
+                        !/sh/i.test(subj.subject) &&
+                        !facultySchedule[day][p].has(subj.faculty)
+                    ) {
+                        timetable[branch][day][p] = subj;
+                        facultySchedule[day][p].add(subj.faculty);
+                        assigned = true;
+                    }
+                    subjectIndexDay++;
+                    attempts++;
+                }
+                if (!assigned) {
+                    timetable[branch][day][p] = { subject: '-', faculty: '-' };
+                }
+            }
+        }
+    }
+    // After timetable[branch][day][p] is filled for all branches/days/periods
+
+// 1. Build a list of all home rooms
+const allRooms = Object.values(branchRoomMap);
+
+// 2. For each day and period, assign rooms dynamically
+let dynamicRoomAssignments = {}; // branch -> day -> period -> room
+
+for (let branch of branches) {
+    dynamicRoomAssignments[branch] = {};
+    for (let day of days) {
+        dynamicRoomAssignments[branch][day] = [];
+    }
+}
+
+for (let day of days) {
+    for (let p = 0; p < periods; p++) {
+        // Find which branches are in lab this period
+        let branchesInLab = new Set();
+        for (let branch of branches) {
+            const entry = timetable[branch][day][p];
+            if (/lab/i.test(entry.subject)) {
+                branchesInLab.add(branch);
+            }
+        }
+        // Mark rooms available (those whose branch is in lab)
+        let availableRooms = new Set();
+        for (let branch of branches) {
+            if (branchesInLab.has(branch)) {
+                availableRooms.add(branchRoomMap[branch]);
+            }
+        }
+        // Assign rooms to branches not in lab
+        let usedRooms = {};
+        for (let branch of branches) {
+            if (!branchesInLab.has(branch)) {
+                // Prefer home room if available
+                let assignedRoom = branchRoomMap[branch];
+                if (branchesInLab.has(branch)) {
+                    assignedRoom = null; // shouldn't happen
+                } else if (usedRooms[assignedRoom]) {
+                    // Home room is already used, pick any available
+                    assignedRoom = null;
+                }
+                if (!assignedRoom) {
+                    // Pick any available room
+                    for (let r of allRooms) {
+                        if (!usedRooms[r] && (availableRooms.has(r) || !Object.values(usedRooms).includes(r))) {
+                            assignedRoom = r;
+                            break;
+                        }
+                    }
+                }
+                if (!assignedRoom) assignedRoom = 'No Room';
+                dynamicRoomAssignments[branch][day][p] = assignedRoom;
+                usedRooms[assignedRoom] = true;
+            } else {
+                dynamicRoomAssignments[branch][day][p] = 'In Lab';
+            }
+        }
+    }
+}
+
+// When rendering timetable, show assigned room for each period:
+
+// ...existing code...
+
+// ...existing code...
+
+let html = '';
+for (let branch of branches) {
+    // Build the timetable table for this branch
+    let tableHtml = `<h4>${branch} <span style="font-size:12px;color:#2196F3;">(Home Room: ${branchRoomMap[branch]})</span></h4>
+    <table border="1" style="width:100%;font-size:13px;border-collapse:collapse;"><tr><th>Day</th>`;
+    for (let p = 1; p <= periods; p++) tableHtml += `<th>Period ${p}</th>`;
+    tableHtml += '</tr>';
+    for (let day of days) {
+        tableHtml += `<tr><td>${day}</td>`;
+        for (let p = 0; p < periods; p++) {
+            const entry = timetable[branch][day][p];
+            let cellContent = '';
+            if (/sports/i.test(entry.subject)) {
+                cellContent = `<span style="color:#4CAF50;">Sports</span><br><span style="font-size:11px;color:#555;">${entry.faculty}</span>`;
+            } else if (/library/i.test(entry.subject)) {
+                cellContent = `<span style="color:#2196F3;">Library</span><br><span style="font-size:11px;color:#555;">${entry.faculty}</span>`;
+            } else if (
+                /lab/i.test(entry.subject) &&
+                /CSE|CSM|CSD/i.test(branch)
+            ) {
+                const labRoom = (p % 2 === 0) ? 'AF0108 - Computer Lab 1' : 'AF0109 - Computer Lab 2';
+                cellContent = `${entry.subject}<br><span style="font-size:11px;color:#555;">${entry.faculty}</span><br><span style="font-size:11px;color:#009688;">Room: ${labRoom}</span>`;
+            } else {
+                const room = dynamicRoomAssignments[branch][day][p];
+                cellContent = `${entry.subject}<br><span style="font-size:11px;color:#555;">${entry.faculty}</span><br><span style="font-size:11px;color:#009688;">Room: ${room}</span>`;
+            }
+            tableHtml += `<td>${cellContent}</td>`;
+        }
+        tableHtml += '</tr>';
+    }
+    tableHtml += '</table>';
+
+    // Add Save/Delete/Apply buttons for this branch
+    html += `<div style="border:2px solid #2196F3;border-radius:8px;padding:8px;margin-bottom:16px;">
+        ${tableHtml}
+        <div style="margin-top:8px;">
+            <button class="control-btn save-btn" style="background:#4CAF50;" data-branch="${branch}">Save</button>
+            <button class="control-btn" style="background:#F44336;" onclick="deleteTimetable('${branch}')">Delete</button>
+            <button class="control-btn" style="background:#2196F3;" onclick="applyTimetable('${branch}')">Apply</button>
+        </div>
+    </div>`;
+}
+
+document.getElementById('autoTTTable').innerHTML = html;
+// Attach Save button listeners
+document.querySelectorAll('.save-btn').forEach(btn => {
+    btn.onclick = function() {
+        const branch = this.getAttribute('data-branch');
+        const parentDiv = this.closest('div[style*="border:2px"]');
+        const tableHtml = parentDiv.querySelector('table').outerHTML;
+        saveTimetable(branch, timetable[branch], {html: tableHtml});
+    };
+});
+
+// Show saved timetables below the generated ones
+showSavedTimetables();
+};
+</script>
+<!-- Timetable Modal END -->
+
+</body>
+</html>

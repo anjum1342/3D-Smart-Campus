@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3D College Building & Timetable Generator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        color: #222;
+        background:
+          linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)),
+          url('2.png') center center/cover no-repeat;
+        background-attachment: fixed;
+      }
+      .hero {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 90vh;
+        text-align: center;
+        position: relative;
+        z-index: 1;
+        border-radius: 18px;
+        margin: 40px auto 24px auto;
+        max-width: 900px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.10);
+        padding: 36px 18px 28px 18px;
+      }
+      .hero-logo {
+        font-size: 4.5em;
+        margin-bottom: 0.2em;
+        filter: drop-shadow(0 4px 16px #0002);
+        animation: float 3s ease-in-out infinite;
+      }
+      @keyframes float {
+        0%, 100% { transform: translateY(0);}
+        50% { transform: translateY(-18px);}
+      }
+      .hero-title {
+        font-size: 2.5em;
+        font-weight: bold;
+        letter-spacing: 1.5px;
+        margin-bottom: 0.3em;
+        text-shadow: 0 2px 12px #fff8;
+        color: #00010c;
+      }
+      .hero-desc {
+        font-size: 1.25em;
+        color: #333;
+        margin-bottom: 2.2em;
+        max-width: 600px;
+        margin-left: auto;
+        margin-right: auto;
+        text-shadow: 0 1px 8px #fff6;
+      }
+      .features {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 28px;
+        margin-bottom: 2.5em;
+      }
+      .feature-card {
+        background: rgba(214, 247, 235, 0.92);
+        border-radius: 14px;
+        padding: 22px 28px;
+        min-width: 220px;
+        max-width: 260px;
+        box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+        text-align: left;
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: 1px solid #b3c6f7;
+        color: #2a8e70;
+      }
+      .feature-card:hover {
+        transform: translateY(-6px) scale(1.03);
+        box-shadow: 0 8px 32px rgba(33,150,243,0.18);
+        background: #f5f7fa;
+        border-color: #2196F3;
+      }
+      .feature-icon {
+        font-size: 1.7em;
+        margin-right: 0.5em;
+        vertical-align: middle;
+      }
+      .feature-title {
+        font-size: 1.13em;
+        font-weight: 500;
+        margin-bottom: 0.4em;
+        color: #1565c0;
+      }
+      .feature-desc {
+        font-size: 1em;
+        color: #333;
+      }
+      .cta-btn {
+        background: linear-gradient(90deg, #21f3e9 0%, #65b7b2 100%);
+        color: #fff;
+        border: none;
+        padding: 18px 48px;
+        border-radius: 10px;
+        font-size: 1.25em;
+        font-weight: bold;
+        cursor: pointer;
+        margin-top: 1.5em;
+        box-shadow: 0 2px 16px rgba(33,150,243,0.18);
+        transition: background 0.2s, transform 0.2s;
+        letter-spacing: 1px;
+      }
+      .cta-btn:hover {
+        background: linear-gradient(90deg, #358775 0%, #3c8b6d 100%);
+        transform: scale(1.04);
+      }
+      .footer {
+        text-align: center;
+        color: #444;
+        font-size: 1em;
+        margin: 0 0 18px 0;
+        opacity: 0.85;
+        letter-spacing: 0.5px;
+      }
+      @media (max-width: 900px) {
+        .features { flex-direction: column; align-items: center; }
+        .feature-card { width: 90%; max-width: 400px; }
+      }
+      @media (max-width: 600px) {
+        .hero-title { font-size: 1.3em; }
+        .hero-logo { font-size: 2.5em; }
+        .hero-desc { font-size: 1em; }
+        .cta-btn { font-size: 1em; padding: 14px 24px; }
+      }
+    </style>
+</head>
+<body>
+    <div class="hero">
+        <div class="hero-logo">🏫</div>
+        <div class="hero-title">3D College Building &amp; Timetable Generator</div>
+        <div class="hero-desc">
+            Experience your college like never before! Visualize every classroom and lab in 3D, and generate smart, conflict-free timetables with a click. Assign rooms, customize schedules, and manage your academic space with ease.
+        </div>
+        <div style="width:100%;background:#fff;box-shadow:0 2px 12px #0001;position:fixed;top:0;left:0;z-index:10;">
+  <div style="max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:0.7em 2em;">
+    <div style="font-size:1.5em;font-weight:bold;color:#23408e;letter-spacing:1px;">College Timetable 3D</div>
+    <div>
+      <a href="#features" style="color:#23408e;text-decoration:none;margin-left:2em;font-weight:500;">Features</a>
+      <a href="09-09.html" style="color:#2196F3;text-decoration:none;margin-left:2em;font-weight:500;">Launch App</a>
+    </div>
+  </div>
+</div>
+<div style="height:60px"></div> <!-- Spacer for navbar -->
+        <div class="features">
+            <div class="feature-card">
+                <div class="feature-title"><span class="feature-icon">🗺️</span>3D Campus Explorer</div>
+                <div class="feature-desc">Navigate a full 3D model of your college building, including all floors and rooms.</div>
+            </div>
+            <div class="feature-card">
+                <div class="feature-title"><span class="feature-icon">📅</span>Auto Timetable Generator</div>
+                <div class="feature-desc">Create and assign timetables for any branch/year with automatic room and lab allocation.</div>
+            </div>
+            <div class="feature-card">
+                <div class="feature-title"><span class="feature-icon">🚪</span>Smart Room Assignment</div>
+                <div class="feature-desc">No double-booking! Each classroom and lab is uniquely assigned and tracked.</div>
+            </div>
+            <div class="feature-card">
+                <div class="feature-title"><span class="feature-icon">💾</span>Save &amp; Manage</div>
+                <div class="feature-desc">Save, assign, and manage multiple timetables for different classes and rooms.</div>
+            </div>
+        </div>
+        <a href="09-09.html">
+            <button class="cta-btn">🚀 Launch 3D Timetable App</button>
+        </a>
+    </div>
+    <div class="footer">
+        &copy; 2025 Mini Project &mdash; Built by our Team
+    </div>
+</body>
+</html>
